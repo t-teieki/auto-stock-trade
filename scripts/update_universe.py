@@ -51,14 +51,21 @@ FIELDS = [
 
 
 def fetch_json(path: str) -> list[dict]:
-    req = urllib.request.Request(
-        BASE_URL + path, headers={"User-Agent": "auto-stock-trade/0.1"}
-    )
+    req = urllib.request.Request(BASE_URL + path, headers={"User-Agent": "auto-stock-trade/0.1"})
     with urllib.request.urlopen(req, timeout=30) as res:
         return json.load(res)
 
 
+# PayPay証券の表示コードと yfinance のティッカーが一致しないもの。
+# scripts/check_tickers.py で取得できなかった銘柄を調べて追加する。
+YF_TICKER_OVERRIDES = {
+    ("US", "BRKB"): "BRK-B",  # バークシャー・ハサウェイ B株
+}
+
+
 def to_yf_ticker(market: str, code: str) -> str:
+    if (market, code) in YF_TICKER_OVERRIDES:
+        return YF_TICKER_OVERRIDES[(market, code)]
     if market == "JP":
         return f"{code}.T"
     # yfinance はクラス株の区切りに "-" を使う（例: BRK.B → BRK-B）
@@ -135,17 +142,20 @@ def main() -> int:
 
     summary: dict[str, int] = {}
     for r in rows:
-        key = f'{r["market"]}/{r["asset_type"]}'
+        key = f"{r['market']}/{r['asset_type']}"
         summary[key] = summary.get(key, 0) + 1
     print("銘柄数:", ", ".join(f"{k}={v}" for k, v in summary.items()), f"(合計 {len(rows)})")
-    print("スイング対象外（レバレッジ型・インバース型など）:", sum(1 for r in rows if not r["enabled"]))
+    print(
+        "スイング対象外（レバレッジ型・インバース型など）:",
+        sum(1 for r in rows if not r["enabled"]),
+    )
     if old:
         print(f"追加: {len(added)} 件")
         for r in added:
-            print(f'  + {r["market"]} {r["code"]} {r["name"]}')
+            print(f"  + {r['market']} {r['code']} {r['name']}")
         print(f"取扱終了: {len(removed)} 件")
         for r in removed:
-            print(f'  - {r["market"]} {r["code"]} {r["name"]}')
+            print(f"  - {r['market']} {r['code']} {r['name']}")
 
     if args.dry_run:
         return 0

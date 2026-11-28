@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+
+# ローカルの DB（株価・ポジションなど）。保持方法は Phase 3 で決める
+data/*.db
+data/*.db-journal
+
+# 秘密情報（Discord Webhook URL など）
+.env

@@ -1,0 +1,2 @@
+# 改行コードを LF に統一する（Windows と WSL の両方から触るため）
+* text=auto eol=lf
