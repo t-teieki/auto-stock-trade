@@ -2,6 +2,7 @@
 
 差分更新では、DB にある直近数日分（重なり期間）も取り直して値を比べる。
 株式分割や配当で過去の値が調整し直されていたら、その銘柄だけ全期間を取り直す。
+取得したデータは、保存する前に cleaning.py で補正する（異常値・ゴミデータ・分割の調整漏れ）。
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from auto_stock_trade import db
+from auto_stock_trade.cleaning import clean_prices
 from auto_stock_trade.sources import PriceSource
 
 # 取引所の現地時刻で、この時刻を過ぎたらその日の日足が確定したとみなす
@@ -37,11 +39,13 @@ class UpdateReport:
     updated: list[str] = field(default_factory=list)  # 差分を追加した銘柄
     refetched: list[str] = field(default_factory=list)  # 過去の値が変わったので全期間を取り直した
     no_data: list[str] = field(default_factory=list)  # データが取れなかった銘柄
+    cleaned: dict[str, list[str]] = field(default_factory=dict)  # 補正した銘柄と補正の内容
 
     def summary(self) -> str:
         return (
             f"初回取得 {len(self.initial)} / 差分更新 {len(self.updated)} / "
-            f"全期間取り直し {len(self.refetched)} / 取得できず {len(self.no_data)} "
+            f"全期間取り直し {len(self.refetched)} / 取得できず {len(self.no_data)} / "
+            f"データ補正 {len(self.cleaned)} "
             f"（書き込んだ行数 {self.added_rows}）"
         )
 
@@ -57,6 +61,17 @@ def _changed(new: pd.DataFrame, stored: pd.DataFrame, tolerance: float) -> bool:
         if (rel > tolerance).any():
             return True
     return False
+
+
+def _clean_all(fetched: pd.DataFrame, report: UpdateReport) -> dict[str, pd.DataFrame]:
+    """銘柄ごとに補正する（cleaning.py）。補正が入った銘柄は report.cleaned に記録する。"""
+    out = {}
+    for t, g in fetched.groupby("ticker"):
+        g, notes = clean_prices(g)
+        if notes:
+            report.cleaned.setdefault(str(t), notes)
+        out[str(t)] = g
+    return out
 
 
 def update_prices(
@@ -87,7 +102,7 @@ def update_prices(
             fetched = fetched[fetched["date"] <= limit]
             stored = db.load_prices(conn, existing, start=start.isoformat())
             stored["date"] = stored["date"].dt.strftime("%Y-%m-%d")
-            by_ticker = dict(tuple(fetched.groupby("ticker")))
+            by_ticker = _clean_all(fetched, report)
             stored_by_ticker = dict(tuple(stored.groupby("ticker")))
             for t in existing:
                 new = by_ticker.get(t)
@@ -95,7 +110,10 @@ def update_prices(
                     report.no_data.append(t)
                     db.record_status(conn, t, str(market), "no_data", "差分が取得できなかった")
                     continue
-                if _changed(new, stored_by_ticker.get(t, new.iloc[0:0]), tolerance):
+                # 重なり期間の値がずれている、または補正が入った（行の削除や調整で
+                # DB と食い違う）ときは、全期間を取り直して入れ替える
+                stored_t = stored_by_ticker.get(t, new.iloc[0:0])
+                if t in report.cleaned or _changed(new, stored_t, tolerance):
                     full.append(t)
                     continue
                 fresh = new[new["date"] > last[t]]
@@ -106,7 +124,7 @@ def update_prices(
         if full:
             fetched = source.fetch(full, years=years)
             fetched = fetched[fetched["date"] <= limit]
-            by_ticker = dict(tuple(fetched.groupby("ticker")))
+            by_ticker = _clean_all(fetched, report)
             for t in full:
                 new = by_ticker.get(t)
                 if new is None or new.empty:

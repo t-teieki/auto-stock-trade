@@ -122,3 +122,13 @@ def test_no_data_is_reported_and_existing_data_kept(conn):
     assert db.last_dates(conn) == {"7203.T": "2026-11-26"}
     status = dict(conn.execute("SELECT ticker, status FROM fetch_status"))
     assert status == {"7203.T": "no_data", "9999.T": "no_data"}
+
+
+def test_update_repairs_misaligned_split(conn):
+    df = make_prices("8227.T", ["2026-11-24", "2026-11-25", "2026-11-26"], [900, 300, 301])
+    df.loc[2, "split"] = 3.0
+    r = update_prices(
+        conn, universe(("JP", "8227.T")), FakeSource({"8227.T": df}), now=AFTER_JP_CLOSE
+    )
+    assert list(r.cleaned) == ["8227.T"]
+    assert db.load_prices(conn, ["8227.T"])["close"].tolist() == [300, 300, 301]

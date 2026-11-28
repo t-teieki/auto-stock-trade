@@ -13,7 +13,7 @@ import pandas as pd
 
 from auto_stock_trade.config import db_path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 # 株価（日足）の列。OHLC は株式分割を調整済みの値（yfinance の Close など）。
 # adj_close は分割と配当の両方を調整した値。dividend / split はその日の配当額・分割比率。
@@ -53,6 +53,16 @@ CREATE TABLE IF NOT EXISTS fetch_status (
     status     TEXT NOT NULL,          -- ok / full_refetch / no_data / error
     message    TEXT
 );
+
+CREATE TABLE IF NOT EXISTS data_quality (
+    ticker     TEXT NOT NULL,
+    market     TEXT NOT NULL,
+    check_name TEXT NOT NULL,          -- short_history / stale / gaps / ... （quality.py 参照）
+    severity   TEXT NOT NULL,          -- error（戦略から除外）/ warn（注意）
+    detail     TEXT,
+    checked_at TEXT NOT NULL           -- チェックした日時（UTC）
+);
+CREATE INDEX IF NOT EXISTS idx_data_quality_ticker ON data_quality (ticker);
 """
 
 

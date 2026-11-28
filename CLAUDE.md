@@ -22,7 +22,8 @@ uv run pytest                              # テスト
 uv run ruff check . && uv run ruff format .   # コードのチェックと整形
 uv run python scripts/update_universe.py   # 銘柄マスタを更新する
 uv run python scripts/check_tickers.py     # 全銘柄が yfinance で取れるか確認する
-uv run python scripts/fetch_prices.py      # 日足を取得して DB に保存する（初回10年分、以降は差分）
+uv run python scripts/fetch_prices.py      # 日足を取得して DB に保存し、品質チェックも行う（初回10年分、以降は差分）
+uv run python scripts/check_quality.py     # 品質チェックの結果を詳しく見る（--all で warn も表示）
 ```
 
 ## Git の運用
