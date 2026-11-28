@@ -13,6 +13,7 @@ PayPay証券向けのスイングトレード支援ツール（企画段階）�
 - Windows 上の Claude Code から実行するときは、日本語パスの文字化けを避けるため glob で cd する:
   `wsl.exe -d Ubuntu-22.04 -- bash -lc 'cd /mnt/c/project/*/auto-stock-trade && uv run pytest'`
 - ファイルの読み書き（Read/Edit/Write）は Windows のパスのままでよい
+- 株価の DB は WSL 側の `~/.local/share/auto-stock-trade/market.db`（環境変数 `AST_DB_PATH` で変更可）。Git には含めない
 
 ## 開発コマンド（WSL 内で実行）
 ```
@@ -21,7 +22,12 @@ uv run pytest                              # テスト
 uv run ruff check . && uv run ruff format .   # コードのチェックと整形
 uv run python scripts/update_universe.py   # 銘柄マスタを更新する
 uv run python scripts/check_tickers.py     # 全銘柄が yfinance で取れるか確認する
+uv run python scripts/fetch_prices.py      # 日足を取得して DB に保存する（初回10年分、以降は差分）
 ```
+
+## Git の運用
+- **ブランチは作らず、すべて main に直接コミットする**（ユーザーの指示、2026-11-28）
+- コミットとプッシュは WSL の git で行う（作成者は t-teieki になる）
 
 ## 方針
 - 決定事項は `docs/ROADMAP.md` の決定ログに日付と理由をつけて残す。会話の中だけで終わらせない

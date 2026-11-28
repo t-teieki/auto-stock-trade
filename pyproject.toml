@@ -18,6 +18,10 @@ dev = [
     "ruff>=0.17.6",
 ]
 
+[tool.uv]
+# /mnt/c 上の .venv にはハードリンクできないため、警告を出さずにコピーする
+link-mode = "copy"
+
 [tool.ruff]
 line-length = 100
 target-version = "py314"
