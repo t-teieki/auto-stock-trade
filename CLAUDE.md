@@ -24,6 +24,15 @@ uv run python scripts/update_universe.py   # 銘柄マスタを更新する
 uv run python scripts/check_tickers.py     # 全銘柄が yfinance で取れるか確認する
 uv run python scripts/fetch_prices.py      # 日足を取得して DB に保存し、品質チェックも行う（初回10年分、以降は差分）
 uv run python scripts/check_quality.py     # 品質チェックの結果を詳しく見る（--all で warn も表示）
+uv run python scripts/backtest.py          # 戦略のバックテスト（結果は docs/backtests/ に書き出す）
+uv run python scripts/experiments/c6_drawdown.py   # C6 の下落対策の比較（Q12、約2分半）
+uv run python scripts/experiments/broker_compare.py   # PayPay証券と SBI証券の比較（Q13、約15分）
+uv run python scripts/fetch_index_members.py   # S&P500・日経225 の過去の採用銘柄を復元する（Wikipedia）
+uv run python scripts/experiments/fetch_research_prices.py   # 過去の採用銘柄の日足を research.db に保存する
+uv run python scripts/experiments/c6_bias.py   # C6 の偏りの検証（D-30、約17分）
+uv run python scripts/experiments/all_assets.py   # 全資産・保有期間おまかせの検証（D-31、約40秒。レポートの「点検」は手書きなので、同じ日に再実行すると消える）
+uv run python scripts/experiments/short_term.py   # スイング・デイトレードの戦術の横並び検証（D-32、約2分）
+uv run python scripts/experiments/rsi_sweep.py   # RSI の使い方の網羅検証（D-33、約2分半）
 ```
 
 ## Git の運用
