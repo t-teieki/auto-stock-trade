@@ -1,6 +1,10 @@
 """S&P500・日経225 の過去の採用銘柄を、Wikipedia の過去の版から復元して保存する。
 
     uv run python scripts/fetch_index_members.py
+    uv run python scripts/fetch_index_members.py --first-month 2013-06 \
+        --out data/index_members_long.csv
+
+2つ目は、学習期間を2015年から始める検証（docs/research.md の 9.2）のために、さかのぼって復元する。
 
 各月について「その月の1日より前の最後の版」を読む（その時点で知ることができた情報だけを使う）。
 Wikipedia に負担をかけないよう、版の一覧を先に読み、必要な版の本文だけをまとめて取得する。
@@ -8,6 +12,7 @@ Wikipedia に負担をかけないよう、版の一覧を先に読み、必要�
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import time
@@ -52,7 +57,7 @@ def api(**params) -> dict:
     raise RuntimeError("Wikipedia から取得できない")
 
 
-def list_revisions(title: str) -> list[tuple[str, int]]:
+def list_revisions(title: str, end: str) -> list[tuple[str, int]]:
     """(日時, 版の番号) の一覧（古い順）。本文は読まない。"""
     out: list[tuple[str, int]] = []
     cont: dict = {}
@@ -62,7 +67,7 @@ def list_revisions(title: str) -> list[tuple[str, int]]:
             titles=title,
             rvlimit=500,
             rvprop="ids|timestamp",
-            rvend="2016-06-01T00:00:00Z",
+            rvend=end,
             **cont,
         )
         revs = d["query"]["pages"][0].get("revisions", [])
@@ -96,13 +101,19 @@ def fetch_texts(ids: list[int]) -> dict[int, str]:
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--first-month", default=FIRST_MONTH, help="復元を始める月（YYYY-MM）")
+    ap.add_argument("--out", default=str(MEMBERS_CSV), help="保存先の CSV")
+    args = ap.parse_args()
+    first = pd.Period(args.first_month, freq="M")
+    rvend = f"{first - 6}-01T00:00:00Z"  # 最初の月より半年前までの版を読む
     frames = []
     # 読み終えた版は保存しておき、途中で止まっても取り直さない
     cache_path = db_path().parent / "index_members_revs.json"
     cache: dict[str, dict] = json.loads(cache_path.read_text()) if cache_path.exists() else {}
-    months = pd.period_range(FIRST_MONTH, pd.Timestamp.today().to_period("M"), freq="M")
+    months = pd.period_range(first, pd.Timestamp.today().to_period("M"), freq="M")
     for index, (title, (lo, hi)) in INDEXES.items():
-        revs = list_revisions(title)
+        revs = list_revisions(title, rvend)
         print(f"{index}: 版 {len(revs)} 件", flush=True)
         chosen: dict[str, tuple[str, dict]] = {}
         back = dict.fromkeys(map(str, months), 1)  # 何個前の版を見るか
@@ -136,6 +147,8 @@ def main() -> int:
         for m in map(str, months):
             if m in chosen:
                 monthly[m] = chosen[m][1]
+            elif not monthly:  # 最初の月から読めない場合は、読める月から始める
+                print(f"{index} {m}: 読める版がない。この月は使わない", flush=True)
             else:
                 prev = str(pd.Period(m, freq="M") - 1)
                 print(f"{index} {m}: 読める版がない。前月の一覧を使う", flush=True)
@@ -148,7 +161,7 @@ def main() -> int:
         print(f"{index} ティッカー変更: {len(rename_steps(monthly))} 件")
         frames.append(to_intervals(index, monthly))
     out = pd.concat(frames, ignore_index=True)
-    out.to_csv(MEMBERS_CSV, index=False, lineterminator="\n")
+    out.to_csv(args.out, index=False, lineterminator="\n")
     print(out.groupby("index")["yf_ticker"].nunique())
     return 0
 

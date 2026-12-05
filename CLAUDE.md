@@ -33,7 +33,15 @@ uv run python scripts/experiments/c6_bias.py   # C6 の偏りの検証（D-30、
 uv run python scripts/experiments/all_assets.py   # 全資産・保有期間おまかせの検証（D-31、約40秒。レポートの「点検」は手書きなので、同じ日に再実行すると消える）
 uv run python scripts/experiments/short_term.py   # スイング・デイトレードの戦術の横並び検証（D-32、約2分）
 uv run python scripts/experiments/rsi_sweep.py   # RSI の使い方の網羅検証（D-33、約2分半）
+uv run python scripts/fetch_index_members.py --first-month 2013-06 --out data/index_members_long.csv   # 2013年からの採用銘柄（検証ループ用）
+uv run python scripts/experiments/fetch_long_prices.py   # 検証ループ用の日足（2013年〜）を research_long.db に保存する
+uv run python scripts/experiments/strategy_loop.py L04   # 検証ループを1つ実行（結果は experiments/results/。記録は experiments/log.md）
+uv run python scripts/experiments/strategy_loop.py --board   # 全ループの一覧（experiments/results/board.md）
+uv run python scripts/experiments/strategy_loop.py --final L04:US_etf:SBI   # 最終テスト（2024年〜）。最後に1回だけ。実行済み（D-37）
 ```
+
+- 検証ループの前提・合格ラインは `docs/research.md` の 3・9 節、評価の仕組みは `src/auto_stock_trade/evaluation.py`
+- 最終テストの期間（2024年〜）は、`--final` を付けたときしか計算しない。もう一度使うと「最後に1回だけ」が崩れるので、新しい戦略の判定には使わない
 
 ## Git の運用
 - **ブランチは作らず、すべて main に直接コミットする**（ユーザーの指示、2026-11-28）
